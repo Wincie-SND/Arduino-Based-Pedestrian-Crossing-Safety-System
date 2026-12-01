@@ -18,6 +18,7 @@
     @php
         $account = auth()->user();
         $accountTeam = $account->currentTeam;
+        $canUseCrossingCamera = $accountTeam && $account->hasVerifiedEmail();
         $displayTimezone = config()->string('app.display_timezone');
         $workspaceTime = now($displayTimezone);
         $accountRoleLabel = $accountRole?->label();
@@ -124,6 +125,12 @@
             </div>
         </main>
     </div>
+    @if ($canUseCrossingCamera)
+        @unless (request()->routeIs('dashboard'))
+            @include('components.crossing-camera', ['team' => $accountTeam, 'floating' => true])
+        @endunless
+        <script src="{{ asset('js/crossing-camera.js') }}?v={{ filemtime(public_path('js/crossing-camera.js')) }}" defer></script>
+    @endif
     @stack('scripts')
     <script src="{{ asset('js/dashboard-clock.js') }}?v={{ filemtime(public_path('js/dashboard-clock.js')) }}" defer></script>
     <script>

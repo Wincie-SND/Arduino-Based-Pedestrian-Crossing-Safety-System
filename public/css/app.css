@@ -233,6 +233,12 @@ body:has(.login-page) { min-height: 100vh; min-height: 100dvh; }
 .camera-placeholder svg { display: block; width: 32px; height: 32px; fill: none; stroke: #a4becd; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
 .camera-status { margin: 10px 0 0; color: #38434b; font-size: 0.875rem; font-weight: 650; line-height: 1.4; }
 .camera-footnote { margin-top: 4px; color: #626c74; }
+.camera-floating { position: fixed; z-index: 24; inset: auto 16px 16px auto; width: min(264px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); overflow: auto; padding: 12px; box-shadow: 0 8px 24px #15212c38; }
+.camera-floating .camera-heading { gap: 8px; margin-bottom: 8px; }
+.camera-floating .camera-heading h2 { font-size: 0.8125rem; }
+.camera-floating .camera-preview { min-height: 0; }
+.camera-floating .camera-status { margin-top: 8px; font-size: 0.8125rem; }
+.dashboard-body:has(.camera-floating) .dashboard-content { padding-bottom: 250px; }
 .device-panel, .notifications-panel { padding: 16px; }
 .device-panel .panel-heading, .notifications-panel .panel-heading { margin-bottom: 12px; }
 .device-list { display: grid; gap: 0; margin: 0; padding: 0; list-style: none; }
@@ -543,6 +549,8 @@ html.dark .incident-id-link { color: #19232d; }
     .dashboard-account { flex: 0 0 auto; }
     .account-name, .account-divider { display: none; }
     .dashboard-content { padding: 19px 16px calc(94px + env(safe-area-inset-bottom)); }
+    .camera-floating { right: 12px; bottom: calc(78px + env(safe-area-inset-bottom)); width: min(224px, calc(100vw - 24px)); max-height: calc(100dvh - 90px - env(safe-area-inset-bottom)); }
+    .dashboard-body:has(.camera-floating) .dashboard-content { padding-bottom: calc(300px + env(safe-area-inset-bottom)); }
     .mobile-monitoring-site { display: flex; margin-bottom: 14px; }
     .panel-heading h2 { font-size: 0.95rem; }
     .panel-heading p { font-size: 0.95rem; }

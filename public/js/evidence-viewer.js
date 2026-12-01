@@ -8,39 +8,40 @@
     let opener;
     let activeImage;
 
-    document.querySelectorAll('[data-evidence-open]').forEach((link) => {
-        link.addEventListener('click', (event) => {
-            if (event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    document.addEventListener('click', (event) => {
+        if (event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
 
-            event.preventDefault();
-            if (viewer.open) return;
+        const link = event.target instanceof Element ? event.target.closest('[data-evidence-open]') : null;
+        if (!link) return;
 
-            opener = link;
-            incidentCode.textContent = link.dataset.evidenceOpen;
-            status.textContent = 'Loading evidence…';
-            status.hidden = false;
-            activeImage?.remove();
+        event.preventDefault();
+        if (viewer.open) return;
 
-            const image = new Image();
-            image.alt = `Evidence for incident ${link.dataset.evidenceOpen}`;
-            activeImage = image;
+        opener = link;
+        incidentCode.textContent = link.dataset.evidenceOpen;
+        status.textContent = 'Loading evidence…';
+        status.hidden = false;
+        activeImage?.remove();
 
-            image.addEventListener('load', () => {
-                if (!viewer.open || activeImage !== image) return;
+        const image = new Image();
+        image.alt = `Evidence for incident ${link.dataset.evidenceOpen}`;
+        activeImage = image;
 
-                status.hidden = true;
-                stage.append(image);
-            }, { once: true });
+        image.addEventListener('load', () => {
+            if (!viewer.open || activeImage !== image) return;
 
-            image.addEventListener('error', () => {
-                if (viewer.open && activeImage === image) {
-                    status.textContent = 'This evidence image could not be loaded.';
-                }
-            }, { once: true });
+            status.hidden = true;
+            stage.append(image);
+        }, { once: true });
 
-            viewer.showModal();
-            image.src = link.href;
-        });
+        image.addEventListener('error', () => {
+            if (viewer.open && activeImage === image) {
+                status.textContent = 'This evidence image could not be loaded.';
+            }
+        }, { once: true });
+
+        viewer.showModal();
+        image.src = link.href;
     });
 
     viewer.addEventListener('click', (event) => {

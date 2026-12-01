@@ -8,6 +8,7 @@ use App\Models\Team;
 use App\Models\User;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -18,7 +19,7 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class ViolationReportController extends Controller
 {
-    public function index(Request $request): View
+    public function index(Request $request): View|JsonResponse
     {
         $team = $this->teamForRequest($request);
         $filters = $this->validatedFilters($request);
@@ -31,16 +32,32 @@ class ViolationReportController extends Controller
             ->groupBy('status')
             ->pluck('aggregate', 'status');
 
-        return view('violations.index', [
+        $reports = [
             'currentTeam' => $team,
-            'incidents' => $query->latest('occurred_at')->paginate(10)->withQueryString(),
+            'incidents' => $query->latest('occurred_at')->orderByDesc('id')->paginate(10)->withQueryString(),
             'types' => $team->incidents()->select('incident_type')->distinct()->orderBy('incident_type')->pluck('incident_type'),
             'filters' => $filters,
             'totalIncidents' => $statusCounts->sum(),
             'pendingCount' => $statusCounts->get('needs_review', 0),
             'verifiedCount' => $statusCounts->get('verified', 0),
             'resolvedCount' => $statusCounts->get('resolved', 0),
-        ]);
+            'statusLabels' => [
+                'needs_review' => 'Pending verification',
+                'verified' => 'Verified',
+                'resolved' => 'Resolved',
+                'rejected' => 'Rejected',
+            ],
+        ];
+
+        if ($request->header('X-CrossGuard-Reports') === '1') {
+            return response()->json([
+                'summary' => view('violations.partials.report-summary', $reports)->render(),
+                'results' => view('violations.partials.report-results', $reports)->render(),
+                'types' => view('violations.partials.type-options', $reports)->render(),
+            ]);
+        }
+
+        return view('violations.index', $reports);
     }
 
     public function show(Request $request): View

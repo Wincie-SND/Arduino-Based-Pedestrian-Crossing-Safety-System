@@ -12,15 +12,26 @@ use Illuminate\Support\Collection;
 
 class DashboardController extends Controller
 {
-    public function __invoke(Request $request): View
+    public function __invoke(Request $request): View|JsonResponse
     {
         $currentTeam = $request->user()->currentTeam;
+        $incidents = [
+            'totalViolations' => $currentTeam->incidents()->count(),
+            'recentIncidents' => $currentTeam->incidents()->latest('occurred_at')->orderByDesc('id')->take(8)->get(),
+        ];
+
+        if ($request->header('X-CrossGuard-Reports') === '1') {
+            return response()->json([
+                'total' => (string) $incidents['totalViolations'],
+                'recent' => view('dashboard.partials.incident-rows', $incidents)->render(),
+            ]);
+        }
+
         $devices = $this->registeredHardware($currentTeam);
         $systemStatus = $this->systemStatus($devices->map(fn ($device) => $device->connection_status));
 
-        return view('dashboard', [
+        return view('dashboard', $incidents + [
             'currentTeam' => $currentTeam,
-            'totalViolations' => $currentTeam->incidents()->count(),
             'activeAlerts' => CrossingNotification::query()
                 ->where('team_id', $currentTeam->id)
                 ->where('level', 'alert')
@@ -29,7 +40,6 @@ class DashboardController extends Controller
             'issuesReported' => $currentTeam->issues()->count(),
             'systemStatus' => $systemStatus,
             'devices' => $devices,
-            'recentIncidents' => $currentTeam->incidents()->latest('occurred_at')->take(8)->get(),
             'headerNotifications' => $currentTeam->notifications()->latest('occurred_at')->orderByDesc('id')->limit(5)->get(),
         ]);
     }

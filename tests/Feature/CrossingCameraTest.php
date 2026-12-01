@@ -15,6 +15,37 @@ class CrossingCameraTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_verified_workspace_members_can_monitor_from_other_workspace_pages(): void
+    {
+        $user = User::factory()->create();
+        $team = ['current_team' => $user->currentTeam->slug];
+        $pollUrl = route('dashboard.camera.incidents', $team, absolute: false);
+
+        $this->actingAs($user)->withSession(['auth.password_confirmed_at' => time()]);
+
+        $this->get(route('dashboard', $team))
+            ->assertOk()
+            ->assertSee('data-incidents-url="'.$pollUrl.'"', escape: false)
+            ->assertDontSee('camera-floating');
+
+        foreach ([route('violations.index', $team), route('users.index', $team), route('profile.edit'), route('security.edit')] as $url) {
+            $this->get($url)
+                ->assertOk()
+                ->assertSee('camera-floating')
+                ->assertSee('data-incidents-url="'.$pollUrl.'"', escape: false)
+                ->assertSee('crossing-camera.js');
+        }
+    }
+
+    public function test_unverified_members_do_not_have_a_camera_on_the_profile_page(): void
+    {
+        $this->actingAs(User::factory()->unverified()->create())
+            ->get(route('profile.edit'))
+            ->assertOk()
+            ->assertDontSee('data-crossing-camera')
+            ->assertDontSee('crossing-camera.js');
+    }
+
     public function test_camera_lists_only_recent_pending_arduino_incidents_for_the_team(): void
     {
         $this->freezeTime();

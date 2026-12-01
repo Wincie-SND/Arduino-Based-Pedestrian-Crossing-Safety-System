@@ -8,10 +8,13 @@ use App\Models\CrossingIncident;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Symfony\Component\HttpFoundation\Response;
 
 class CrossingDeviceApiController extends Controller
 {
+    private const INCIDENT_REPORT_INTERVAL_SECONDS = 5;
+
     public function heartbeat(Request $request): JsonResponse
     {
         $validated = $request->validate([
@@ -80,26 +83,41 @@ class CrossingDeviceApiController extends Controller
         ]);
 
         $device = $this->deviceFrom($request);
-        $device->status = 'online';
-        $device->last_seen_at = now();
-        $device->save();
-
         $deviceCode = strtoupper(base_convert((string) $device->getKey(), 10, 36));
         $eventCode = strtoupper(substr(hash('sha256', $validated['event_id']), 0, 20));
-        $incidentCode = "CG-{$deviceCode}-{$eventCode}";
-        $occurredAt = isset($validated['occurred_at'])
-            ? Carbon::parse($validated['occurred_at'], 'UTC')->utc()
-            : now();
+        $incidentIdentity = [
+            'team_id' => $device->team_id,
+            'incident_code' => "CG-{$deviceCode}-{$eventCode}",
+        ];
 
-        $incident = CrossingIncident::query()->firstOrCreate(
-            [
-                'team_id' => $device->team_id,
-                'incident_code' => $incidentCode,
-            ],
-            [
+        $incident = DB::transaction(function () use ($device, $deviceCode, $incidentIdentity, $validated): ?CrossingIncident {
+            // Write first to serialize incident requests for this device, including on SQLite.
+            CrossingDevice::query()->whereKey($device->getKey())->update([
+                'status' => 'online',
+                'last_seen_at' => now(),
+            ]);
+            $existingIncident = CrossingIncident::query()->where($incidentIdentity)->first();
+            if ($existingIncident !== null) {
+                return $existingIncident;
+            }
+
+            $receivedAt = now();
+            $recentReportExists = CrossingIncident::query()
+                ->where('team_id', $device->team_id)
+                ->where('incident_code', 'like', "CG-{$deviceCode}-%")
+                ->where('created_at', '>', $receivedAt->copy()->subSeconds(self::INCIDENT_REPORT_INTERVAL_SECONDS))
+                ->exists();
+
+            if ($recentReportExists) {
+                return null;
+            }
+
+            return CrossingIncident::query()->create($incidentIdentity + [
                 'incident_type' => $validated['incident_type'] ?? 'Potential crossing conflict',
                 'status' => 'needs_review',
-                'occurred_at' => $occurredAt,
+                'occurred_at' => isset($validated['occurred_at'])
+                    ? Carbon::parse($validated['occurred_at'], 'UTC')->utc()
+                    : $receivedAt,
                 'detection_method' => $validated['detection_method'] ?? 'Arduino sensors',
                 'pedestrian_status' => $validated['pedestrian_status'] ?? 'Not recorded',
                 'vehicle_status' => $validated['vehicle_status'] ?? 'Not recorded',
@@ -107,8 +125,20 @@ class CrossingDeviceApiController extends Controller
                 'alert_transmission_status' => 'Received by CrossGuard',
                 'evidence_source' => CrossingIncident::ARDUINO_EVIDENCE_SOURCE,
                 'event_description' => $validated['event_description'] ?? 'A potential crossing conflict was detected by the Arduino controller.',
-            ],
-        );
+            ]);
+        }, attempts: 3);
+
+        if ($incident === null) {
+            // Only a 200 or 201 clears the Arduino's pending report.
+            return response()->json([
+                'ok' => false,
+                'incident_code' => null,
+                'status' => 'cooldown',
+                'created' => false,
+            ], Response::HTTP_TOO_MANY_REQUESTS, [
+                'Retry-After' => (string) self::INCIDENT_REPORT_INTERVAL_SECONDS,
+            ]);
+        }
 
         return response()->json([
             'ok' => true,

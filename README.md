@@ -24,9 +24,9 @@ Open `http://127.0.0.1:8000` in your browser. The interface is rendered by Larav
 
 ## Use the crossing camera
 
-1. Sign in, open the crossing dashboard, and click **Start camera**.
+1. Sign in and click **Start camera** in the dashboard camera panel or the floating preview on another workspace page.
 2. Allow camera access when prompted. Aim the default camera on the computer running the browser at the crossing. Open the dashboard at `http://localhost:8000`, `http://127.0.0.1:8000`, or your HTTPS deployment.
-3. Keep the dashboard tab visible while monitoring. When CrossGuard receives a new Arduino incident, the camera module saves a still image to that incident under **Violation reports**. Click **Stop camera** when you finish monitoring.
+3. Keep the CrossGuard tab visible while monitoring. The camera automatically resumes as you navigate in that tab. When CrossGuard receives a new Arduino incident, the camera module saves a still image under **Violation reports**. Click **Stop camera** when you finish monitoring.
 
 The image shows what the camera sees when the incident reaches the website. A delayed Arduino report may arrive after the crossing scene has changed. Only members of the crossing team can open snapshots through the website.
 

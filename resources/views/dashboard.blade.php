@@ -21,7 +21,7 @@
 <section class="metric-grid" aria-label="Crossing summary">
     <article class="metric-card">
         <div class="metric-card-top"><span>Total violations</span><span class="metric-icon metric-icon-amber" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3 2.8 19h18.4L12 3Z"/><path d="M12 9v4.5M12 16.5h.01"/></svg></span></div>
-        <strong class="metric-value">{{ $totalViolations }}</strong>
+        <strong class="metric-value" data-live-report-section="total">{{ $totalViolations }}</strong>
         <span class="metric-note">Recorded incident reports</span>
     </article>
     <article class="metric-card">
@@ -50,39 +50,15 @@
         <div class="table-wrap dashboard-table-wrap">
             <table class="dashboard-table">
                 <thead><tr><th scope="col">Incident ID</th><th scope="col">Date &amp; time</th><th scope="col">Incident type</th><th scope="col">Status</th><th scope="col">Evidence</th></tr></thead>
-                <tbody>
-                    @forelse ($recentIncidents as $incident)
-                        @php($occurredAt = $incident->occurred_at->copy()->setTimezone(config()->string('app.display_timezone')))
-                        <tr class="incident-row">
-                            <td data-label="Incident ID"><strong>{{ $incident->incident_code }}</strong></td>
-                            <td data-label="Date &amp; time"><time datetime="{{ $occurredAt->toIso8601String() }}">{{ $occurredAt->format('M j, Y') }}<small>{{ $occurredAt->format('g:i A') }}</small></time></td>
-                            <td data-label="Incident type">{{ $incident->incident_type }}</td>
-                            <td data-label="Status"><span @class(['incident-status', 'incident-review' => $incident->status === 'needs_review', 'incident-confirmed' => $incident->status === 'confirmed', 'incident-resolved' => $incident->status === 'resolved'])>{{ ucfirst(str_replace('_', ' ', $incident->status)) }}</span></td>
-                            <td data-label="Evidence">{{ $incident->evidence_path ? 'Attached' : '—' }}</td>
-                        </tr>
-                    @empty
-                        <tr><td colspan="5"><div class="dashboard-empty"><span class="empty-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 4.5h14v15H5zM8 8h8M8 11.5h8M8 15h5"/></svg></span><strong>No incident records yet</strong><span>Incident reports for this crossing will appear here.</span></div></td></tr>
-                    @endforelse
+                <tbody data-live-report-section="recent">
+                    @include('dashboard.partials.incident-rows')
                 </tbody>
             </table>
         </div>
     </article>
 
     <div class="dashboard-side-stack">
-        <article class="dashboard-panel camera-panel" aria-labelledby="crossing-camera-title" data-crossing-camera data-incidents-url="{{ route('dashboard.camera.incidents', ['current_team' => $currentTeam->slug], false) }}">
-            <header class="panel-heading camera-heading">
-                <h2 id="crossing-camera-title">Camera module</h2>
-                <button class="button small camera-toggle" type="button" data-camera-toggle disabled>Start camera</button>
-            </header>
-            <div class="camera-preview">
-                <div class="camera-placeholder" data-camera-placeholder aria-hidden="true">
-                    <svg viewBox="0 0 24 24"><path d="M4 7.5h3l1.5-2h7l1.5 2h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>
-                </div>
-                <video aria-label="Live crossing camera" data-camera-video autoplay muted playsinline hidden></video>
-            </div>
-            <p class="camera-status" data-camera-status role="status">Camera is off.</p>
-            <p class="panel-footnote camera-footnote">Point this device’s camera at the crossing and keep this tab visible to save incident snapshots.</p>
-        </article>
+        @include('components.crossing-camera', ['team' => $currentTeam])
 
         <article class="dashboard-panel device-panel">
             <header class="panel-heading"><div><h2>Device &amp; sensor status</h2><p>Crossing hardware connection</p></div></header>
@@ -123,7 +99,7 @@
 </section>
 
 @push('scripts')
-<script src="{{ asset('js/crossing-camera.js') }}?v={{ filemtime(public_path('js/crossing-camera.js')) }}" defer></script>
+<script src="{{ asset('js/live-incident-reports.js') }}?v={{ filemtime(public_path('js/live-incident-reports.js')) }}" defer></script>
 <script>
     (() => {
         const endpoint = @json(route('dashboard.device-status', ['current_team' => $currentTeam->slug]));

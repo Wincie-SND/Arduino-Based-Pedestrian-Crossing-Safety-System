@@ -8,7 +8,24 @@
     const status = panel.querySelector('[data-camera-status]');
     const deviceStatus = document.querySelector('[data-camera-device-status]');
     const csrfToken = document.querySelector('meta[name="csrf-token"]').content;
+    const storageKey = `crossguard-camera:${panel.dataset.cameraSession}:${panel.dataset.incidentsUrl}`;
     let activeSession = null;
+
+    function savedCursor() {
+        try {
+            return sessionStorage.getItem(storageKey);
+        } catch {
+            return null;
+        }
+    }
+
+    function rememberCamera(cursor) {
+        try {
+            sessionStorage.setItem(storageKey, cursor === null ? 'starting' : String(cursor));
+        } catch {
+            // The camera can still operate on the current page if storage is blocked.
+        }
+    }
 
     function showStatus(message) {
         if (status.textContent !== message) status.textContent = message;
@@ -22,8 +39,16 @@
         deviceStatus.textContent = online ? 'Online' : 'Offline';
     }
 
-    function stopCamera(message = 'Camera is off.') {
+    function stopCamera(message = 'Camera is off.', resumeOnNextPage = false) {
         if (!activeSession) return;
+
+        if (!resumeOnNextPage) {
+            try {
+                sessionStorage.removeItem(storageKey);
+            } catch {
+                // Storage may be disabled by the browser.
+            }
+        }
 
         const session = activeSession;
         activeSession = null;
@@ -97,7 +122,7 @@
     function stopIfAccessExpired(code) {
         if (![401, 403, 419].includes(code)) return false;
 
-        stopCamera('Camera stopped. Reload the dashboard to restore access.');
+        stopCamera('Camera stopped. Reload this page to restore access.');
         return true;
     }
 
@@ -112,6 +137,7 @@
 
             if (session.after === null) {
                 session.after = data.latest_incident_id;
+                rememberCamera(session.after);
             } else {
                 const eligibleIds = new Set(data.incidents.map(({ id }) => id));
                 for (const id of session.snapshots.keys()) {
@@ -134,6 +160,7 @@
 
                     if (upload.code === 204) session.savedSnapshot = true;
                     session.after = id;
+                    rememberCamera(session.after);
                     session.snapshots.delete(id);
                 }
             }
@@ -148,16 +175,17 @@
         }
     }
 
-    async function startCamera() {
+    async function startCamera(after = null) {
         const session = {
             controller: new AbortController(),
             stream: null,
             timer: null,
-            after: null,
+            after,
             snapshots: new Map(),
             savedSnapshot: false,
         };
         activeSession = session;
+        rememberCamera(after);
         toggle.textContent = 'Stop camera';
         toggle.classList.add('secondary');
         showStatus('Waiting for camera permission…');
@@ -203,7 +231,7 @@
     }
 
     if (!window.isSecureContext) {
-        showStatus('Open the dashboard on HTTPS or localhost to use a webcam.');
+        showStatus('Open CrossGuard on HTTPS or localhost to use a webcam.');
         return;
     }
     if (!navigator.mediaDevices?.getUserMedia) {
@@ -213,5 +241,10 @@
 
     toggle.disabled = false;
     toggle.addEventListener('click', () => activeSession ? stopCamera() : void startCamera());
-    window.addEventListener('pagehide', () => stopCamera());
+    window.addEventListener('pagehide', () => stopCamera(undefined, true));
+
+    const previousCursor = savedCursor();
+    if (previousCursor !== null) {
+        void startCamera(previousCursor === 'starting' ? null : Number(previousCursor));
+    }
 })();
